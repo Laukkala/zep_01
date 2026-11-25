@@ -33,6 +33,9 @@ import javax.inject.Provider;
 import javax.servlet.http.HttpServletRequest;
 
 import com.teragrep.zep_01.common.*;
+import com.teragrep.zep_01.notebook.exception.NoteNotFoundException;
+import com.teragrep.zep_01.socket.messages.EditorTextRequestMessage;
+import com.teragrep.zep_01.socket.messages.EditorTextResponseMessage;
 import com.teragrep.zep_01.socket.messages.ParagraphOutputRequestMessage;
 import com.teragrep.zep_01.display.*;
 import com.teragrep.zep_01.interpreter.*;
@@ -285,6 +288,10 @@ public class NotebookServer extends WebSocketServlet
       }
 
       ServiceContext context = getServiceContext(ticketEntry);
+
+      // Parsing of "msg" into a JsonObject should be done here, but since not all messages are yet guaranteed to be formatted as valid Json objects, parsing is done within the switch case structure
+      final JsonObject msgAsJson;
+
       // Lets be elegant here
       switch (receivedMessage.op) {
         case LIST_NOTES:
@@ -371,13 +378,11 @@ public class NotebookServer extends WebSocketServlet
           clearAllParagraphOutput(conn, context, receivedMessage);
           break;
         case PARAGRAPH_OUTPUT_REQUEST:
-          // Reading of "msg" should be done at the very top of onMessage, but refactoring every message to use their own object type is out of scope for now
-          final JsonObject json;
           try(JsonReader jsonReader = Json.createReader(new StringReader(msg))){
-             json = jsonReader.readObject();
+             msgAsJson = jsonReader.readObject();
           }
-          final ParagraphOutputRequestMessage message = new ParagraphOutputRequestMessage(json);
-          paragraphOutput(conn, message);
+          final ParagraphOutputRequestMessage outputRequestMessage = new ParagraphOutputRequestMessage(msgAsJson);
+          paragraphOutput(conn, outputRequestMessage);
           break;
         case NOTE_UPDATE:
           updateNote(conn, context, receivedMessage);
@@ -434,6 +439,13 @@ public class NotebookServer extends WebSocketServlet
           break;
         case SAVE_INTERPRETER_BINDINGS:
           saveInterpreterBindings(conn, context, receivedMessage);
+          break;
+        case EDITOR_TEXT:
+          try(JsonReader jsonReader = Json.createReader(new StringReader(msg))){
+            msgAsJson = jsonReader.readObject();
+          }
+          final EditorTextRequestMessage editorTextRequestMessage = new EditorTextRequestMessage(msgAsJson);
+          updateEditorText(conn, context, editorTextRequestMessage);
           break;
         case EDITOR_SETTING:
           getEditorSetting(conn, context, receivedMessage);
@@ -1026,6 +1038,35 @@ public class NotebookServer extends WebSocketServlet
             broadcastNoteList(context.getAutheInfo(), context.getUserAndRoles());
           }
         });
+  }
+
+  private void updateEditorText(WebSocketEndpoint conn,
+                               ServiceContext context,
+                               EditorTextRequestMessage fromMessage) throws IOException {
+    String paragraphId = fromMessage.paragraphId();
+    String text = fromMessage.text();
+    String noteId = getConnectionManager().getAssociatedNoteId(conn);
+    if (noteId == null) {
+      throw new NoteNotFoundException("NoteId cannot be null!");
+    }
+    getNotebookService().updateParagraphText(noteId, paragraphId,text, context,
+            new WebSocketServiceCallback<Paragraph>(conn) {
+              @Override
+              public void onSuccess(Paragraph p, ServiceContext context) throws IOException {
+                super.onSuccess(p, context);
+
+                final EditorTextResponseMessage editorTextResponse = new EditorTextResponseMessage(noteId,paragraphId,text);
+                final JsonMessage msg = new JsonMessage(new MessageIdStub(), OP.EDITOR_TEXT, editorTextResponse);
+                if (p.getNote().isPersonalizedMode()) {
+                  Map<String, Paragraph> userParagraphMap = p.getNote().getParagraph(paragraphId).getUserParagraphMap();
+                  for(String user : userParagraphMap.keySet()){
+                      getConnectionManager().multicastToUser(user, msg.asJson().toString());
+                  }
+                } else {
+                  getConnectionManager().broadcast(noteId,msg.asJson().toString());
+                }
+              }
+            });
   }
 
   private void updateParagraph(WebSocketEndpoint conn,

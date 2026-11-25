@@ -1173,6 +1173,42 @@ public class NotebookServerTest extends AbstractTestRestApi {
     Assertions.assertEquals(expectedReformattedData, paragraph.getReturn().message().get(0).getData());
   }
 
+
+  @Test
+  public void testParagraphEditorText() {
+    final WebSocketEndpoint alice = createWebSocket();
+    notebookServer.onOpen(alice);
+    final WebSocketEndpoint bob = createWebSocket();
+    notebookServer.onOpen(bob);
+
+
+    // alice creates a note and a paragraph, autoconnecting to it
+    final String defaultInterpreterId = "test";
+    notebookServer.onMessage(alice, new Message(OP.NEW_NOTE).put("defaultInterpreterGroup",defaultInterpreterId).toJson());
+    notebookServer.onMessage(alice, new Message(OP.INSERT_PARAGRAPH).put("index",0).toJson());
+    Assertions.assertEquals(1,notebook.getAllNotes().size());
+
+    final Note note = notebook.getAllNotes().get(0);
+    final Paragraph paragraph = note.getParagraph(0);
+
+    // bob connects to alice's note
+    notebookServer.onMessage(bob, new Message(OP.GET_NOTE).put("id",note.getId()).toJson());
+
+    // alice updates text
+    final String aliceParagraphText = "%test\ni_added_some_text";
+    notebookServer.onMessage(alice, new Message(OP.EDITOR_TEXT)
+            .put("paragraphId",paragraph.getId())
+            .put("text",aliceParagraphText).toJson());
+    Assertions.assertEquals(aliceParagraphText, paragraph.getText());
+
+    //bob updates text
+    final String bobParagraphText = "%test\ni_added_some_text_but_bob_ruined_it";
+    notebookServer.onMessage(bob, new Message(OP.EDITOR_TEXT)
+            .put("paragraphId",paragraph.getId())
+            .put("text",bobParagraphText).toJson());
+    Assertions.assertEquals(bobParagraphText, paragraph.getText());
+  }
+
   private WebSocketEndpoint createWebSocket() {
     WebSocketEndpoint sock = mock(WebSocketEndpoint.class);
     when(sock.getRequest()).thenReturn(mockRequest);

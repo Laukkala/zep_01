@@ -112,6 +112,8 @@ public class Message implements JsonSerializable {
                       // @param config paragraph config
                       // @param params paragraph params
 
+    EDITOR_TEXT,      // [c-s] client updates text field of a paragraph's editor. [s-c] server broadcasts update to paragraph's editor text to connected clients
+
     EDITOR_SETTING,   // [c-s] ask paragraph editor setting
                       // @param paragraph text keyword written in paragraph
                       // ex) spark.spark or spark
