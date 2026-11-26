@@ -259,7 +259,7 @@ public class ZeppelinhubClient {
         LOGGER.warn("Base client isn't initialized, returning");
         return false;
       }
-      Message zeppelinMsg = new Message(OP.RUN_PARAGRAPH);
+      Message zeppelinMsg = new Message(OP.START_EXECUTION);
 
       JSONArray paragraphs = data.getJSONArray("data");
       String principal = data.getJSONObject("meta").getString("owner");

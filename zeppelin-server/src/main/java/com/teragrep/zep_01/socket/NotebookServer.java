@@ -340,8 +340,8 @@ public class NotebookServer extends WebSocketServlet
         case COMMIT_PARAGRAPH:
           updateParagraph(conn, context, receivedMessage);
           break;
-        case RUN_PARAGRAPH:
-          runParagraph(conn, context, receivedMessage);
+        case START_EXECUTION:
+          startParagraphExecution(conn, context, receivedMessage);
           break;
         case PARAGRAPH_EXECUTED_BY_SPELL:
           broadcastSpellExecution(conn, context, receivedMessage);
@@ -1516,16 +1516,12 @@ public class NotebookServer extends WebSocketServlet
         });
   }
 
-  private void runParagraph(WebSocketEndpoint conn,
-                            ServiceContext context,
-                            Message fromMessage) throws IOException {
+  private void startParagraphExecution(WebSocketEndpoint conn,
+                                       ServiceContext context,
+                                       Message fromMessage) throws IOException {
     String paragraphId = (String) fromMessage.get("id");
     String noteId = getConnectionManager().getAssociatedNoteId(conn);
-    String text = (String) fromMessage.get("paragraph");
-    String title = (String) fromMessage.get("title");
-    Map<String, Object> params = (Map<String, Object>) fromMessage.get("params");
-    Map<String, Object> config = (Map<String, Object>) fromMessage.get("config");
-    getNotebookService().runParagraph(noteId, paragraphId, title, text, params, config, null,
+    getNotebookService().runParagraph(noteId, paragraphId, null,
         false, false, context,
         new WebSocketServiceCallback<Paragraph>(conn) {
           @Override

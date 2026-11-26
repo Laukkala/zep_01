@@ -797,9 +797,6 @@ public class NotebookRestApi extends AbstractRestApi {
 
   /**
    * Run asynchronously paragraph job REST API.
-   *
-   * @param message - JSON with params if user wants to update dynamic form's value
-   *                null, empty string, empty json if user doesn't want to update
    * @return JSON with status.OK
    * @throws IOException
    * @throws IllegalArgumentException
@@ -820,14 +817,7 @@ public class NotebookRestApi extends AbstractRestApi {
     Paragraph paragraph = note.getParagraph(paragraphId);
     checkIfParagraphIsNotNull(paragraph, paragraphId);
 
-    Map<String, Object> params = new HashMap<>();
-    if (!StringUtils.isEmpty(message)) {
-      ParametersRequest request =
-              ParametersRequest.fromJson(message);
-      params = request.getParams();
-    }
-    notebookService.runParagraph(noteId, paragraphId, paragraph.getTitle(),
-            paragraph.getText(), params, new HashMap<>(), sessionId,
+    notebookService.runParagraph(noteId, paragraphId, sessionId,
             false, false, getServiceContext(), new RestServiceCallback<>());
     return new JsonResponse<>(Status.OK).build();
   }
@@ -837,8 +827,6 @@ public class NotebookRestApi extends AbstractRestApi {
    *
    * @param noteId      - noteId
    * @param paragraphId - paragraphId
-   * @param message     - JSON with params if user wants to update dynamic form's value
-   *                    null, empty string, empty json if user doesn't want to update
    * @return JSON with status.OK
    * @throws IOException
    * @throws IllegalArgumentException
@@ -858,16 +846,7 @@ public class NotebookRestApi extends AbstractRestApi {
     Paragraph paragraph = note.getParagraph(paragraphId);
     checkIfParagraphIsNotNull(paragraph, paragraphId);
 
-    Map<String, Object> params = new HashMap<>();
-    if (!StringUtils.isEmpty(message)) {
-      ParametersRequest request =
-              ParametersRequest.fromJson(message);
-      params = request.getParams();
-    }
-
-    if (notebookService.runParagraph(noteId, paragraphId, paragraph.getTitle(),
-            paragraph.getText(), params,
-            new HashMap<>(), sessionId, false, true, getServiceContext(), new RestServiceCallback<>())) {
+    if (notebookService.runParagraph(noteId, paragraphId, sessionId, false, true, getServiceContext(), new RestServiceCallback<>())) {
       note = notebookService.getNote(noteId, getServiceContext(), new RestServiceCallback<>());
       Paragraph p = note.getParagraph(paragraphId);
       InterpreterResult result = p.getReturn();

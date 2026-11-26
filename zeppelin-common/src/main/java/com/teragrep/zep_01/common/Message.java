@@ -82,7 +82,7 @@ public class Message implements JsonSerializable {
 
     FOLDER_RENAME,
 
-    RUN_PARAGRAPH,    // [c-s] run paragraph
+    START_EXECUTION,    // [c-s] run paragraph
                       // @param id paragraph id
                       // @param paragraph paragraph content.ie. script
                       // @param config paragraph config
@@ -212,7 +212,7 @@ public class Message implements JsonSerializable {
   private static final Set<OP> disabledForRunningNoteMessages = Collections
       .unmodifiableSet(new HashSet<>(Arrays.asList(
           OP.COMMIT_PARAGRAPH,
-          OP.RUN_PARAGRAPH,
+          OP.START_EXECUTION,
           OP.RUN_PARAGRAPH_USING_SPELL,
           OP.RUN_ALL_PARAGRAPHS,
           OP.PARAGRAPH_CLEAR_OUTPUT,

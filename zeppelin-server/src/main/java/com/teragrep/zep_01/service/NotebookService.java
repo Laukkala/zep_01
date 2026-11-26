@@ -38,8 +38,6 @@ import java.util.Set;
 import javax.inject.Inject;
 
 import com.teragrep.zep_01.notebook.repo.Revision;
-import jakarta.json.Json;
-import jakarta.json.JsonObject;
 import org.apache.commons.lang3.StringUtils;
 import com.teragrep.zep_01.conf.ZeppelinConfiguration;
 import com.teragrep.zep_01.display.AngularObject;
@@ -55,7 +53,6 @@ import com.teragrep.zep_01.notebook.Paragraph;
 import com.teragrep.zep_01.notebook.AuthorizationService;
 import com.teragrep.zep_01.notebook.exception.CorruptedNoteException;
 import com.teragrep.zep_01.notebook.exception.NotePathAlreadyExistsException;
-import com.teragrep.zep_01.notebook.repo.NotebookRepoWithVersionControl;
 import com.teragrep.zep_01.notebook.scheduler.SchedulerService;
 import com.teragrep.zep_01.common.Message;
 import com.teragrep.zep_01.rest.exception.BadRequestException;
@@ -322,10 +319,6 @@ public class NotebookService {
    *
    * @param noteId
    * @param paragraphId
-   * @param title
-   * @param text
-   * @param params
-   * @param config
    * @param failIfDisabled
    * @param blocking
    * @param context
@@ -336,10 +329,6 @@ public class NotebookService {
    */
   public boolean runParagraph(String noteId,
                               String paragraphId,
-                              String title,
-                              String text,
-                              Map<String, Object> params,
-                              Map<String, Object> config,
                               String sessionId,
                               boolean failIfDisabled,
                               boolean blocking,
@@ -347,7 +336,7 @@ public class NotebookService {
                               ServiceCallback<Paragraph> callback) throws IOException {
 
     LOGGER.info("Start to run paragraph: {} of note: {}", paragraphId, noteId);
-    if (!checkPermission(noteId, Permission.RUNNER, Message.OP.RUN_PARAGRAPH, context, callback)) {
+    if (!checkPermission(noteId, Permission.RUNNER, Message.OP.START_EXECUTION, context, callback)) {
       return false;
     }
 
@@ -365,27 +354,11 @@ public class NotebookService {
       callback.onFailure(new IOException("paragraph is disabled."), context);
       return false;
     }
-    p.setText(text);
-    p.setTitle(title);
     p.setAuthenticationInfo(context.getAutheInfo());
-    if (params != null && !params.isEmpty()) {
-      p.settings.setParams(params);
-    }
-    if (config != null && !config.isEmpty()) {
-      p.mergeConfig(config);
-    }
 
     if (note.isPersonalizedMode()) {
       p = p.getUserParagraph(context.getAutheInfo().getUser());
-      p.setText(text);
-      p.setTitle(title);
       p.setAuthenticationInfo(context.getAutheInfo());
-      if (params != null && !params.isEmpty()) {
-        p.settings.setParams(params);
-      }
-      if (config != null && !config.isEmpty()) {
-        p.mergeConfig(config);
-      }
     }
 
     try {
@@ -446,7 +419,7 @@ public class NotebookService {
             Map<String, Object> params = (Map<String, Object>) raw.get("params");
             Map<String, Object> config = (Map<String, Object>) raw.get("config");
 
-            if (!runParagraph(noteId, paragraphId, title, text, params, config, null, false, true,
+            if (!runParagraph(noteId, paragraphId, null, false, true,
                     context, callback)) {
               // stop execution when one paragraph fails.
               return false;

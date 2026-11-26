@@ -371,16 +371,14 @@ public class NotebookServiceTest {
     reset(callback);
     p.getConfig().put("colWidth", "6.0");
     p.getConfig().put("title", true);
-    boolean runStatus = notebookService.runParagraph(note1.getId(), p.getId(), "my_title", "1+1",
-        new HashMap<>(), new HashMap<>(), null, false, false, context, callback);
+    boolean runStatus = notebookService.runParagraph(note1.getId(), p.getId(),null, false, false, context, callback);
     assertTrue(runStatus);
     verify(callback).onSuccess(p, context);
     assertEquals(2, p.getConfig().size());
 
     // run paragraph synchronously via correct code
     reset(callback);
-    runStatus = notebookService.runParagraph(note1.getId(), p.getId(), "my_title", "1+1",
-        new HashMap<>(), new HashMap<>(), null, false, true, context, callback);
+    runStatus = notebookService.runParagraph(note1.getId(), p.getId(), null, false, true, context, callback);
     assertTrue(runStatus);
     verify(callback).onSuccess(p, context);
     assertEquals(2, p.getConfig().size());
@@ -393,8 +391,7 @@ public class NotebookServiceTest {
             context, callback));
 
     reset(callback);
-    runStatus = notebookService.runParagraph(note1.getId(), p.getId(), "my_title", "invalid_code",
-        new HashMap<>(), new HashMap<>(), null, false, true, context, callback);
+    runStatus = notebookService.runParagraph(note1.getId(), p.getId(),null, false, true, context, callback);
     assertTrue(runStatus);
     // TODO(zjffdu) Enable it after ZEPPELIN-3699
     // assertNotNull(p.getResult());

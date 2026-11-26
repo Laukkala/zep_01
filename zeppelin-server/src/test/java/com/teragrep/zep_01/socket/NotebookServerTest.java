@@ -32,7 +32,6 @@ import java.net.UnknownHostException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.stream.Collectors;
 
 import javax.servlet.http.HttpServletRequest;
 
@@ -1063,13 +1062,13 @@ public class NotebookServerTest extends AbstractTestRestApi {
 
     // bob joins note
     notebookServer.onMessage(bob, new Message(OP.GET_NOTE).put("id",note.getId()).toJson());
-
+    final String expectedOutput = Json.createObjectBuilder().add("data","someData").add("type", InterpreterResult.Type.TEXT.label).build().toString();
     notebookServer.onMessage(alice, new Message(OP.COMMIT_PARAGRAPH)
             .put("id",paragraph.getId())
             .put("title","")
             .put("config",new HashMap<>())
             .put("params",new HashMap<>())
-            .put("paragraph","%test\nsomeText").toJson());
+            .put("paragraph",expectedOutput).toJson());
     final Properties properties = new Properties();
     // removing this property causes a ClassNotFoundException for RemoteInterpreterServer
     properties.put("CLASSPATH", System.getProperty("java.class.path"));
@@ -1077,14 +1076,9 @@ public class NotebookServerTest extends AbstractTestRestApi {
 
     // alice runs paragraph
     // paragraph must be run before formatting, since interpreter instances are created on paragraph execution
-    final String expectedOutput = Json.createObjectBuilder().add("data","someData").add("type", InterpreterResult.Type.TEXT.label).build().toString();
-    notebookServer.onMessage(alice, new Message(OP.RUN_PARAGRAPH)
+    notebookServer.onMessage(alice, new Message(OP.START_EXECUTION)
             .put("id",paragraph.getId())
-            .put("noteId",note.getId())
-            .put("title","")
-            .put("config",new HashMap<>())
-            .put("params",new HashMap<>())
-            .put("paragraph","%test"+expectedOutput).toJson());
+            .put("noteId",note.getId()).toJson());
 
     // Paragraph executes asynchronously, so we must wait for it to finish. If it takes too long, fail the test.
     final int executionTimeoutMs = 5000;
@@ -1125,13 +1119,14 @@ public class NotebookServerTest extends AbstractTestRestApi {
 
     final Note note = notebook.getAllNotes().get(0);
     final Paragraph paragraph = note.getParagraph(0);
+    final String expectedOutput = Json.createObjectBuilder().add("data","someData").add("type",InterpreterResult.Type.TEXT.label).build().toString();
 
     notebookServer.onMessage(alice, new Message(OP.COMMIT_PARAGRAPH)
             .put("id",paragraph.getId())
             .put("title","")
             .put("config",new HashMap<>())
             .put("params",new HashMap<>())
-            .put("paragraph","%test\nsomeText").toJson());
+            .put("paragraph","%test "+expectedOutput).toJson());
     final Properties properties = new Properties();
     // removing this property causes a ClassNotFoundException for RemoteInterpreterServer
     properties.put("CLASSPATH", System.getProperty("java.class.path"));
@@ -1139,14 +1134,9 @@ public class NotebookServerTest extends AbstractTestRestApi {
 
     // alice runs paragraph
     // paragraph must be run before formatting, since interpreter instances are created on paragraph execution
-    final String expectedOutput = Json.createObjectBuilder().add("data","someData").add("type",InterpreterResult.Type.TEXT.label).build().toString();
-    notebookServer.onMessage(alice, new Message(OP.RUN_PARAGRAPH)
+    notebookServer.onMessage(alice, new Message(OP.START_EXECUTION)
             .put("id",paragraph.getId())
-            .put("noteId",note.getId())
-            .put("title","")
-            .put("config",new HashMap<>())
-            .put("params",new HashMap<>())
-            .put("paragraph","%test"+expectedOutput).toJson());
+            .put("noteId",note.getId()).toJson());
 
     // Paragraph executes asynchronously, so we must wait for it to finish. If it takes too long, fail the test.
     final int executionTimeoutMs = 5000;
@@ -1171,6 +1161,49 @@ public class NotebookServerTest extends AbstractTestRestApi {
     // new reformatted output data (created by EchoInterpreter.formatDataset()) should be within paragraph's result after reformatting
     String expectedReformattedData = Json.createObjectBuilder().add("data","consider yourself reformatted").add("type",InterpreterResult.Type.TEXT.label).build().toString();
     Assertions.assertEquals(expectedReformattedData, paragraph.getReturn().message().get(0).getData());
+  }
+
+  @Test
+  public void testRunParagraph() {
+    final WebSocketEndpoint alice = createWebSocket();
+    notebookServer.onOpen(alice);
+
+    final String defaultInterpreterId = "test";
+    notebookServer.onMessage(alice, new Message(OP.NEW_NOTE).put("defaultInterpreterGroup",defaultInterpreterId).toJson());
+    notebookServer.onMessage(alice, new Message(OP.INSERT_PARAGRAPH).put("index",0).toJson());
+    Assertions.assertEquals(1,notebook.getAllNotes().size());
+
+    final Note note = notebook.getAllNotes().get(0);
+    final Paragraph paragraph = note.getParagraph(0);
+    final String expectedOutput = "Testing some outputs";
+
+    notebookServer.onMessage(alice, new Message(OP.COMMIT_PARAGRAPH)
+            .put("id",paragraph.getId())
+            .put("title","")
+            .put("config",new HashMap<>())
+            .put("params",new HashMap<>())
+            .put("paragraph","%test "+expectedOutput).toJson());
+    final Properties properties = new Properties();
+    // removing this property causes a ClassNotFoundException for RemoteInterpreterServer
+    properties.put("CLASSPATH", System.getProperty("java.class.path"));
+    Assertions.assertDoesNotThrow(()->notebook.getInterpreterSettingManager().getInterpreterGroupById("test-shared_process").getOrCreateInterpreterProcess("alice",properties));
+
+    // alice runs paragraph
+    notebookServer.onMessage(alice, new Message(OP.START_EXECUTION)
+            .put("id",paragraph.getId())
+            .put("noteId",note.getId()).toJson());
+
+    // Paragraph executes asynchronously, so we must wait for it to finish. If it takes too long, fail the test.
+    final int executionTimeoutMs = 5000;
+    final Instant endTime = Instant.now().plus(executionTimeoutMs, ChronoUnit.MILLIS);
+    while(!paragraph.getStatus().isCompleted()) {
+      if(Instant.now().isAfter(endTime)){
+        Assertions.fail("Test execution timed out!");
+      }
+    }
+    // EchoInterpreter execution should output proper data
+    Assertions.assertEquals(expectedOutput, paragraph.getReturn().message().get(0).getData());
+    Assertions.assertEquals(InterpreterResult.Type.TEXT, paragraph.getReturn().message().get(0).getType());
   }
 
   private WebSocketEndpoint createWebSocket() {
