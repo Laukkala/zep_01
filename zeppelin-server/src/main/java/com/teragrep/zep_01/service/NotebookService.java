@@ -650,6 +650,30 @@ public class NotebookService {
     callback.onSuccess(p, context);
   }
 
+  public void updateParagraphEditor(String noteId, String paragraphId, Map<String, Object> configMap, ServiceContext context, ServiceCallback<Paragraph> callback) throws IOException {
+    if (!checkPermission(noteId, Permission.WRITER, Message.OP.EDITOR_TEXT, context,
+            callback)) {
+      return;
+    }
+    final Note note = notebook.getNote(noteId);
+    if (note == null) {
+      callback.onFailure(new NoteNotFoundException(noteId), context);
+      return;
+    }
+    Paragraph p = note.getParagraph(paragraphId);
+    if (p == null) {
+      callback.onFailure(new ParagraphNotFoundException(paragraphId), context);
+      return;
+    }
+    p.mergeConfig(configMap);
+    if (note.isPersonalizedMode()) {
+      Paragraph personalizedParagraph = p.getUserParagraph(context.getAutheInfo().getUser());
+      personalizedParagraph.mergeConfig(configMap);
+    }
+    notebook.saveNote(note, context.getAutheInfo());
+    callback.onSuccess(p, context);
+  }
+
 
   public void updateParagraph(String noteId,
                               String paragraphId,

@@ -34,15 +34,12 @@ import javax.servlet.http.HttpServletRequest;
 
 import com.teragrep.zep_01.common.*;
 import com.teragrep.zep_01.notebook.exception.NoteNotFoundException;
-import com.teragrep.zep_01.socket.messages.EditorTextRequestMessage;
-import com.teragrep.zep_01.socket.messages.EditorTextResponseMessage;
-import com.teragrep.zep_01.socket.messages.ParagraphOutputRequestMessage;
+import com.teragrep.zep_01.socket.messages.*;
 import com.teragrep.zep_01.display.*;
 import com.teragrep.zep_01.interpreter.*;
 import com.teragrep.zep_01.interpreter.remote.RemoteInterpreter;
 import com.teragrep.zep_01.interpreter.thrift.*;
 import com.teragrep.zep_01.rest.exception.BadRequestException;
-import com.teragrep.zep_01.socket.messages.ParagraphOutputResponseMessage;
 import jakarta.json.*;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
@@ -446,6 +443,13 @@ public class NotebookServer extends WebSocketServlet
           }
           final EditorTextRequestMessage editorTextRequestMessage = new EditorTextRequestMessage(msgAsJson);
           updateEditorText(conn, context, editorTextRequestMessage);
+          break;
+        case EDITOR_STYLE:
+          try(JsonReader jsonReader = Json.createReader(new StringReader(msg))){
+            msgAsJson = jsonReader.readObject();
+          }
+          final EditorStyleRequestMessage editoryStyleRequestMessage = new EditorStyleRequestMessage(msgAsJson);
+          updateEditorStyle(conn, context, editoryStyleRequestMessage);
           break;
         case EDITOR_SETTING:
           getEditorSetting(conn, context, receivedMessage);
@@ -1068,6 +1072,36 @@ public class NotebookServer extends WebSocketServlet
               }
             });
   }
+
+  private void updateEditorStyle(WebSocketEndpoint conn,
+                                ServiceContext context,
+                                EditorStyleRequestMessage fromMessage) throws IOException {
+    final String paragraphId = fromMessage.paragraphId();
+    final Map<String, Object> configMap = fromMessage.asMap();
+    final String noteId = getConnectionManager().getAssociatedNoteId(conn);
+    if (noteId == null) {
+      throw new NoteNotFoundException("NoteId cannot be null!");
+    }
+    getNotebookService().updateParagraphEditor(noteId, paragraphId, configMap, context,
+            new WebSocketServiceCallback<Paragraph>(conn) {
+              @Override
+              public void onSuccess(Paragraph p, ServiceContext context) throws IOException {
+                super.onSuccess(p, context);
+
+                final EditorStyleResponseMessage editorTextResponse = new EditorStyleResponseMessage(noteId,paragraphId,p.getConfig());
+                final JsonMessage msg = new JsonMessage(new MessageIdStub(), OP.EDITOR_STYLE, editorTextResponse);
+                if (p.getNote().isPersonalizedMode()) {
+                  Map<String, Paragraph> userParagraphMap = p.getNote().getParagraph(paragraphId).getUserParagraphMap();
+                  for(String user : userParagraphMap.keySet()){
+                    getConnectionManager().multicastToUser(user, msg.asJson().toString());
+                  }
+                } else {
+                  getConnectionManager().broadcast(noteId,msg.asJson().toString());
+                }
+              }
+            });
+  }
+
 
   private void updateParagraph(WebSocketEndpoint conn,
                                ServiceContext context,
