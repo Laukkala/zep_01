@@ -349,8 +349,8 @@ public class NotebookServer extends WebSocketServlet
         case RUN_ALL_PARAGRAPHS:
           runAllParagraphs(conn, context, receivedMessage);
           break;
-        case CANCEL_PARAGRAPH:
-          cancelParagraph(conn, context, receivedMessage);
+        case CANCEL_EXECUTION:
+          cancelExecution(conn, context, receivedMessage);
           break;
         case MOVE_PARAGRAPH:
           moveParagraph(conn, context, receivedMessage);
@@ -1464,9 +1464,9 @@ public class NotebookServer extends WebSocketServlet
     updateParagraph(conn, context, fromMessage);
   }
 
-  private void cancelParagraph(WebSocketEndpoint conn, ServiceContext context, Message fromMessage) throws IOException {
+  private void cancelExecution(WebSocketEndpoint conn, ServiceContext context, Message fromMessage) throws IOException {
     final String paragraphId = (String) fromMessage.get("id");
-    String noteId = getConnectionManager().getAssociatedNoteId(conn);
+    final String noteId = getConnectionManager().getAssociatedNoteId(conn);
     getNotebookService().cancelParagraph(noteId, paragraphId, context,
         new WebSocketServiceCallback<>(conn));
   }

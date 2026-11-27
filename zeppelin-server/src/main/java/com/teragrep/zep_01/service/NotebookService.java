@@ -458,15 +458,15 @@ public class NotebookService {
                               String paragraphId,
                               ServiceContext context,
                               ServiceCallback<Paragraph> callback) throws IOException {
-    if (!checkPermission(noteId, Permission.RUNNER, Message.OP.CANCEL_PARAGRAPH, context,
+    if (!checkPermission(noteId, Permission.RUNNER, Message.OP.CANCEL_EXECUTION, context,
         callback)) {
       return;
     }
-    Note note = notebook.getNote(noteId);
+    final Note note = notebook.getNote(noteId);
     if (note == null) {
       throw new NoteNotFoundException(noteId);
     }
-    Paragraph p = note.getParagraph(paragraphId);
+    final Paragraph p = note.getParagraph(paragraphId);
     if (p == null) {
       throw new ParagraphNotFoundException(paragraphId);
     }

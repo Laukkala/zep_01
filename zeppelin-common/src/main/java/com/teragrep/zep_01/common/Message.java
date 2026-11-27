@@ -95,7 +95,7 @@ public class Message implements JsonSerializable {
                       // @param config paragraph config
                       // @param params paragraph params
 
-    CANCEL_PARAGRAPH, // [c-s] cancel paragraph run
+    CANCEL_EXECUTION, // [c-s] cancel paragraph run
                       // @param id paragraph id
 
     MOVE_PARAGRAPH,   // [c-s] move paragraph order

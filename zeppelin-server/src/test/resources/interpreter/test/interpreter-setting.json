@@ -47,7 +47,24 @@
       "editOnDblClick": false
     }
   },
-
+  {
+    "group": "test",
+    "name": "delay",
+    "defaultInterpreter": true,
+    "className": "com.teragrep.zep_01.interpreter.DelayedEchoInterpreter",
+    "properties": {
+      "delay": {
+        "envName": "DELAY",
+        "propertyName": "delay",
+        "defaultValue": "500",
+        "description": "Delay in milliseconds after which InterpreterResult is returned"
+      }
+    },
+    "editor": {
+      "language": "java",
+      "editOnDblClick": false
+    }
+  },
   {
     "group": "test",
     "name": "sleep_this_should_not_be_used",

@@ -36,6 +36,7 @@ import java.util.*;
 import javax.servlet.http.HttpServletRequest;
 
 import com.teragrep.zep_01.interpreter.*;
+import com.teragrep.zep_01.interpreter.remote.RemoteInterpreter;
 import com.teragrep.zep_01.notebook.repo.Revision;
 import com.teragrep.zep_01.socket.fakes.FilteringFakeNotebookSocket;
 import jakarta.json.Json;
@@ -1202,6 +1203,61 @@ public class NotebookServerTest extends AbstractTestRestApi {
       }
     }
     // EchoInterpreter execution should output proper data
+    Assertions.assertEquals(expectedOutput, paragraph.getReturn().message().get(0).getData());
+    Assertions.assertEquals(InterpreterResult.Type.TEXT, paragraph.getReturn().message().get(0).getType());
+  }
+
+  @Test
+  public void testCancelParagraphExecution() {
+    final WebSocketEndpoint alice = createWebSocket();
+    notebookServer.onOpen(alice);
+
+    final String defaultInterpreterId = "test";
+    notebookServer.onMessage(alice, new Message(OP.NEW_NOTE).put("defaultInterpreterGroup",defaultInterpreterId).toJson());
+    notebookServer.onMessage(alice, new Message(OP.INSERT_PARAGRAPH).put("index",0).toJson());
+    Assertions.assertEquals(1,notebook.getAllNotes().size());
+
+    final Note note = notebook.getAllNotes().get(0);
+    final Paragraph paragraph = note.getParagraph(0);
+    final String expectedOutput = "Interpreter execution was canceled!";
+
+    notebookServer.onMessage(alice, new Message(OP.COMMIT_PARAGRAPH)
+            .put("id",paragraph.getId())
+            .put("title","")
+            .put("config",new HashMap<>())
+            .put("params",new HashMap<>())
+            .put("paragraph","%test.delay some interpreter script").toJson());
+    final Properties properties = new Properties();
+    // removing this property causes a ClassNotFoundException for RemoteInterpreterServer
+    properties.put("CLASSPATH", System.getProperty("java.class.path"));
+    Assertions.assertDoesNotThrow(()->notebook.getInterpreterSettingManager().getInterpreterGroupById("test-shared_process").getOrCreateInterpreterProcess("alice",properties));
+
+    // alice runs paragraph, and immediately cancels it
+    notebookServer.onMessage(alice, new Message(OP.START_EXECUTION)
+            .put("id",paragraph.getId())
+            .put("noteId",note.getId()).toJson());
+
+    // must wait until RemoteInterpreter has opened for canceling to reach interpreter.cancel()
+    final RemoteInterpreter interpreter = (RemoteInterpreter) paragraph.getInterpreter();
+    final Instant openTimeoutTime = Instant.now().plus(5000, ChronoUnit.MILLIS);
+    while(!interpreter.isOpened()){
+      if(Instant.now().isAfter(openTimeoutTime)){
+        Assertions.fail("Test execution timed out!");
+      }
+    }
+
+    notebookServer.onMessage(alice, new Message(OP.CANCEL_EXECUTION)
+            .put("id",paragraph.getId()).toJson());
+
+    // Wait for paragraph to either finish or get aborted
+    final Instant endTime = Instant.now().plus(5000, ChronoUnit.MILLIS);
+    while(!paragraph.getStatus().isCompleted()) {
+      if(Instant.now().isAfter(endTime)){
+        Assertions.fail("Test execution timed out!");
+      }
+    }
+    // DelayedEchoInterpreter execution should have output related to cancellation and paragraph should have ABORT status:
+    Assertions.assertEquals(Job.Status.ABORT,paragraph.getStatus());
     Assertions.assertEquals(expectedOutput, paragraph.getReturn().message().get(0).getData());
     Assertions.assertEquals(InterpreterResult.Type.TEXT, paragraph.getReturn().message().get(0).getType());
   }
