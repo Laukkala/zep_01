@@ -190,7 +190,7 @@
               <directoryIncluded>false</directoryIncluded>
               <sources>
                 <source>
-                  <location>../rpm/service-user.conf</location>
+                  <location>/rpm/service-user.conf</location>
                 </source>
               </sources>
             </mapping>
@@ -199,7 +199,7 @@
               <directoryIncluded>false</directoryIncluded>
               <sources>
                 <source>
-                  <location>../rpm/log-directory.conf</location>
+                  <location>/rpm/log-directory.conf</location>
                 </source>
               </sources>
             </mapping>
