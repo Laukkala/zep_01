@@ -277,10 +277,10 @@ public class RemoteInterpreterServer extends Thread
      * should be part of the next release and solve the problem.
      * We may have other threads that are not terminated successfully.
      */
-    if (remoteInterpreterServer.isForceShutdown) {
-      LOGGER.info("Force shutting down");
-      System.exit(0);
-    }
+    //if (remoteInterpreterServer.isForceShutdown) {
+    //  LOGGER.info("Force shutting down");
+    //  System.exit(0);
+    //}
   }
 
   @Override
