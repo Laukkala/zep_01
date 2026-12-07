@@ -26,19 +26,28 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.Mockito.*;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import javax.servlet.http.HttpServletRequest;
 
 import com.teragrep.zep_01.interpreter.*;
 import com.teragrep.zep_01.notebook.repo.Revision;
+import com.teragrep.zep_01.server.ZeppelinServer;
 import com.teragrep.zep_01.socket.fakes.FilteringFakeNotebookSocket;
 import jakarta.json.Json;
+import org.apache.commons.io.FileUtils;
+import org.apache.http.client.methods.CloseableHttpResponse;
+import org.apache.http.client.methods.HttpGet;
+import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
 import org.apache.thrift.TException;
 import com.teragrep.zep_01.conf.ZeppelinConfiguration;
 import com.teragrep.zep_01.display.AngularObject;
@@ -51,41 +60,110 @@ import com.teragrep.zep_01.notebook.Notebook;
 import com.teragrep.zep_01.notebook.Paragraph;
 import com.teragrep.zep_01.common.Message;
 import com.teragrep.zep_01.common.Message.OP;
-import com.teragrep.zep_01.rest.AbstractTestRestApi;
 import com.teragrep.zep_01.scheduler.Job;
 import com.teragrep.zep_01.service.NotebookService;
 import com.teragrep.zep_01.service.ServiceContext;
 import com.teragrep.zep_01.user.AuthenticationInfo;
 import com.teragrep.zep_01.utils.TestUtils;
-import org.junit.*;
-import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.*;
 import org.mockito.Mockito;
 
 
 /** Basic REST API tests for notebookServer. */
-public class NotebookServerTest extends AbstractTestRestApi {
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+public class NotebookServerTest {
   private static Notebook notebook;
   private static NotebookServer notebookServer;
   private static NotebookService notebookService;
   private static AuthorizationService authorizationService;
   private HttpServletRequest mockRequest;
   private AuthenticationInfo anonymous;
+  private final ExecutorService executorService = Executors.newFixedThreadPool(1);
 
-  @BeforeClass
-  public static void init() throws Exception {
-    AbstractTestRestApi.startUp(NotebookServerTest.class.getSimpleName());
+  private final Runnable SERVER = new Runnable() {
+    @Override
+    public void run() {
+      try {
+        TestUtils.clearInstances();
+        ZeppelinServer.main(new String[]{""});
+      } catch (Throwable e) {
+        throw new RuntimeException(e);
+      }
+    }
+  };
+
+  @BeforeAll
+  public void init() throws Exception {
+
+
+    ZeppelinConfiguration.reset();
+    // copy resource files to a target
+    File zeppelinHome = new File("target/" + Instant.now().toEpochMilli());
+    File confDir = new File(zeppelinHome, "conf_NotebookServerTest");
+    File interpreterDir = new File(zeppelinHome, "/interpreter/");
+    File runnerDir = new File(zeppelinHome, "/bin");
+    confDir.mkdirs();
+    interpreterDir.mkdirs();
+    runnerDir.mkdirs();
+    FileUtils.copyDirectory(new File("src/test/resources/interpreter"), interpreterDir);
+    FileUtils.copyDirectory(new File("../bin/"), runnerDir);
+    File notebookDir = new File(zeppelinHome.getAbsolutePath() + "/notebook_NotebookServerTest");
+    // some test profile does not build zeppelin-web.
+    // to prevent zeppelin starting up fail, create zeppelin-web/dist directory
+    new File("target/zeppelin-web/dist").mkdirs();
+    new File("target/zeppelin-web-angular/dist").mkdirs();
+
+    // set properties for ZeppelinConfiguration
+    System.setProperty(ZeppelinConfiguration.ConfVars.ZEPPELIN_INTERPRETER_DIR.getVarName(), interpreterDir.getAbsolutePath());
+    System.setProperty(ZeppelinConfiguration.ConfVars.ZEPPELIN_INTERPRETER_REMOTE_RUNNER.getVarName(),
+            runnerDir.getAbsolutePath() + "/interpreter.sh");
+    System.setProperty(
+            ZeppelinConfiguration.ConfVars.ZEPPELIN_NOTEBOOK_DIR.getVarName(),
+            notebookDir.getPath()
+    );
+    System.setProperty(ZeppelinConfiguration.ConfVars.ZEPPELIN_SEARCH_INDEX_PATH.getVarName(), zeppelinHome.getAbsolutePath() + "/lucene");
+    System.setProperty(ZeppelinConfiguration.ConfVars.ZEPPELIN_HOME.getVarName(),
+            zeppelinHome.getAbsolutePath());
+    System.setProperty(ZeppelinConfiguration.ConfVars.ZEPPELIN_WAR.getVarName(),
+            new File("target/zeppelin-web/dist").getAbsolutePath());
+    System.setProperty(ZeppelinConfiguration.ConfVars.ZEPPELIN_ANGULAR_WAR.getVarName(),
+            new File("target/zeppelin-web-angular/dist").getAbsolutePath());
+    System.setProperty(ZeppelinConfiguration.ConfVars.ZEPPELIN_CONF_DIR.getVarName(),
+            confDir.getAbsolutePath());
+    System.setProperty(
+            ZeppelinConfiguration.ConfVars.ZEPPELIN_INTERPRETER_GROUP_DEFAULT.getVarName(),
+            "spark");
+
+
+    // start server and detect that server is up by receiving a response to /api/version endpoint
+    executorService.submit(SERVER);
+    boolean isRunning = false;
+    while (!isRunning){
+      try {
+        HttpGet httpGet = new HttpGet("http://localhost:8080/api/version");
+        httpGet.addHeader("Origin", "http://localhost:8080/api/version");
+        CloseableHttpClient httpClient = HttpClients.createDefault();
+        CloseableHttpResponse response = httpClient.execute(httpGet);
+        isRunning = response.getStatusLine().getStatusCode() == 200;
+      } catch (IOException e) {
+        isRunning = false;
+      }
+    }
+
+    // get references to instantiated objects from ZeppelinServer
     notebook = TestUtils.getInstance(Notebook.class);
     authorizationService =  TestUtils.getInstance(AuthorizationService.class);
     notebookServer = TestUtils.getInstance(NotebookServer.class);
     notebookService = TestUtils.getInstance(NotebookService.class);
   }
 
-  @AfterClass
-  public static void destroy() throws Exception {
-    AbstractTestRestApi.shutDown();
+  @AfterAll
+  public void destroy() throws Exception {
+    ZeppelinConfiguration.reset();
+    executorService.shutdown();
   }
 
-  @After
+  @AfterEach
   public void cleanupNotebooks() throws IOException {
     for(Note note : notebook.getAllNotes()){
       notebook.removeNote(note,AuthenticationInfo.ANONYMOUS);
@@ -94,7 +172,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     notebookServer.setNotebook(()->notebook);
   }
 
-  @Before
+  @BeforeEach
   public void setUp() {
     mockRequest = mock(HttpServletRequest.class);
     anonymous = AuthenticationInfo.ANONYMOUS;
@@ -184,7 +262,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     notebookServer.onMessage(noteSocket, message.toJson());
   }
 
-  @Ignore(value="[ERROR] Crashed tests:\n" +
+  @Disabled(value="[ERROR] Crashed tests:\n" +
           "[ERROR] com.teragrep.zep_01.socket.NotebookServerTest\n" +
           "[ERROR] ExecutionException The forked VM terminated without properly saying goodbye. VM crash or System.exit called?\n")
   @Test
@@ -252,7 +330,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     verify(sock2, times(1)).send(anyString());
   }
 
-  @Ignore(value="[ERROR] Crashed tests:\n" +
+  @Disabled(value="[ERROR] Crashed tests:\n" +
           "[ERROR] com.teragrep.zep_01.socket.NotebookServerTest\n" +
           "[ERROR] ExecutionException The forked VM terminated without properly saying goodbye. VM crash or System.exit called?\n")
   @Test
@@ -353,7 +431,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     assertNull(ao2);
   }
 
-  @Ignore(value="[ERROR] Crashed tests:\n" +
+  @Disabled(value="[ERROR] Crashed tests:\n" +
           "[ERROR] com.teragrep.zep_01.socket.NotebookServerTest\n" +
           "[ERROR] ExecutionException The forked VM terminated without properly saying goodbye. VM crash or System.exit called?\n")
   @Test
@@ -411,7 +489,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     assertEquals("COMMAND_TYPE_VALUE", ao1.get());
   }
 
-  @Ignore(value="[ERROR] Crashed tests:\n" +
+  @Disabled(value="[ERROR] Crashed tests:\n" +
           "[ERROR] com.teragrep.zep_01.socket.NotebookServerTest\n" +
           "[ERROR] ExecutionException The forked VM terminated without properly saying goodbye. VM crash or System.exit called?\n")
   @Test
@@ -576,7 +654,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     }
   }
 
-  @Ignore(value="[ERROR] Crashed tests:\n" +
+  @Disabled(value="[ERROR] Crashed tests:\n" +
           "[ERROR] com.teragrep.zep_01.socket.NotebookServerTest\n" +
           "[ERROR] ExecutionException The forked VM terminated without properly saying goodbye. VM crash or System.exit called?\n")
   @Test
@@ -625,7 +703,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     assertEquals("jobLabel_value", map.get("jobLabel"));
   }
 
-  @Ignore(value="[ERROR] Crashed tests:\n" +
+  @Disabled(value="[ERROR] Crashed tests:\n" +
           "[ERROR] com.teragrep.zep_01.socket.NotebookServerTest\n" +
           "[ERROR] ExecutionException The forked VM terminated without properly saying goodbye. VM crash or System.exit called?\n")
   @Test
@@ -675,7 +753,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     assertNotNull(user1Id + " can get " + user2Id + "'s shared note", paragraphList2);
   }
 
-  @Ignore(value="[ERROR] Crashed tests:\n" +
+  @Disabled(value="[ERROR] Crashed tests:\n" +
           "[ERROR] com.teragrep.zep_01.socket.NotebookServerTest\n" +
           "[ERROR] ExecutionException The forked VM terminated without properly saying goodbye. VM crash or System.exit called?\n")
   @Test
