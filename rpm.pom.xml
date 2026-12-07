@@ -184,6 +184,25 @@
                 </source>
               </sources>
             </mapping>
+            <!-- sysusers & tmpfiles configs -->
+            <mapping>
+              <directory>/usr/lib/sysusers.d</directory>
+              <directoryIncluded>false</directoryIncluded>
+              <sources>
+                <source>
+                  <location>../zeppelin-server/src/main/resources/service-user.conf</location>
+                </source>
+              </sources>
+            </mapping>
+            <mapping>
+              <directory>/usr/lib/tmpfiles.d/</directory>
+              <directoryIncluded>false</directoryIncluded>
+              <sources>
+                <source>
+                  <location>../src/main/resources/log-directory.conf</location>
+                </source>
+              </sources>
+            </mapping>
             <!-- Licenses -->
             <mapping>
               <directory>/opt/teragrep/${project.artifactId}/licenses</directory>
@@ -244,18 +263,6 @@
             <!-- included in the project directly from now on -->
             <conflict>com.teragrep-pth_07</conflict>
           </conflicts>
-          <preinstallScriptlet>
-            <script>
-getent group srv-zpln > /dev/null || groupadd -r srv-zpln;
-getent passwd srv-zpln > /dev/null || useradd -r -g srv-zpln -d /opt/teragrep/${project.artifactId} -s /sbin/nologin -c "Service User" srv-zpln;
-if [ ! -d /opt/teragrep/${project.artifactId}/logs ]; then
-    mkdir -p /opt/teragrep/${project.artifactId}/logs;
-    chown srv-zpln:srv-zpln /opt/teragrep/${project.artifactId}/logs;
-    chmod 1777 /opt/teragrep/${project.artifactId}/logs;
-fi;
-exit 0;
-            </script>
-          </preinstallScriptlet>
         </configuration>
       </plugin>
       <plugin>
