@@ -105,12 +105,6 @@ public class RemoteInterpreterServer extends Thread
   private ScheduledExecutorService resultCleanService = Executors.newSingleThreadScheduledExecutor();
 
   private boolean isTest;
-  // Whether calling System.exit to force shutdown interpreter process.
-  // In Flink K8s application mode, RemoteInterpreterServer#main is called via reflection by flink framework.
-  // We should not call System.exit in this scenario when RemoteInterpreterServer is stopped,
-  // Otherwise flink will think flink job is exited abnormally and will try to restart this
-  // pod (RemoteInterpreterServer)
-  private boolean isForceShutdown = true;
 
   private ZeppelinConfiguration zConf;
 
@@ -271,16 +265,6 @@ public class RemoteInterpreterServer extends Thread
 
     remoteInterpreterServer.join();
     LOGGER.info("RemoteInterpreterServer thread is finished");
-
-    /* TODO(pdallig): Remove System.exit(0) if the thrift server can be shut down successfully.
-     * https://github.com/apache/thrift/commit/9cb1c794cd39cfb276771f8e52f0306eb8d462fd
-     * should be part of the next release and solve the problem.
-     * We may have other threads that are not terminated successfully.
-     */
-    if (remoteInterpreterServer.isForceShutdown) {
-      LOGGER.info("Force shutting down");
-      System.exit(0);
-    }
   }
 
   @Override
@@ -322,8 +306,7 @@ public class RemoteInterpreterServer extends Thread
 
       interpreterGroup.addInterpreterToSession(new LazyOpenInterpreter(interpreter), sessionId);
 
-      this.isForceShutdown = Boolean.parseBoolean(properties.getOrDefault("zeppelin.interpreter.forceShutdown", "true"));
-      LOGGER.info("Instantiate interpreter {}, isForceShutdown: {}", className, isForceShutdown);
+      LOGGER.info("Instantiate interpreter {}", className);
     } catch (Exception e) {
       LOGGER.error(e.getMessage(), e);
       throw new InterpreterRPCException("Fail to create interpreter, cause: " + e.toString());
@@ -633,7 +616,7 @@ public class RemoteInterpreterServer extends Thread
         }
       }
 
-      if (server.isServing() && isForceShutdown) {
+      if (server.isServing()) {
         LOGGER.info("Force shutting down");
         System.exit(1);
       }
