@@ -71,31 +71,23 @@ public class NotebookServerTest extends AbstractTestRestApi {
   private HttpServletRequest mockRequest;
   private AuthenticationInfo anonymous;
 
-  @BeforeClass
-  public static void init() throws Exception {
-    AbstractTestRestApi.startUp(NotebookServerTest.class.getSimpleName());
-    notebook = TestUtils.getInstance(Notebook.class);
-    authorizationService =  TestUtils.getInstance(AuthorizationService.class);
-    notebookServer = TestUtils.getInstance(NotebookServer.class);
-    notebookService = TestUtils.getInstance(NotebookService.class);
-  }
-
-  @AfterClass
-  public static void destroy() throws Exception {
-    AbstractTestRestApi.shutDown();
-  }
-
   @After
-  public void cleanupNotebooks() throws IOException {
+  public void cleanupNotebooks() throws Exception {
     for(Note note : notebook.getAllNotes()){
       notebook.removeNote(note,AuthenticationInfo.ANONYMOUS);
     }
     // must clean up notebookServer's Notebook field, since some tests call notebookServer.setNotebook() with a Mock, and that affects any tests that get executed after them, causing failures.
     notebookServer.setNotebook(()->notebook);
+    AbstractTestRestApi.shutDown();
   }
 
   @Before
-  public void setUp() {
+  public void setUp() throws Exception {
+    AbstractTestRestApi.startUp(NotebookServerTest.class.getSimpleName());
+    notebook = TestUtils.getInstance(Notebook.class);
+    authorizationService =  TestUtils.getInstance(AuthorizationService.class);
+    notebookServer = TestUtils.getInstance(NotebookServer.class);
+    notebookService = TestUtils.getInstance(NotebookService.class);
     mockRequest = mock(HttpServletRequest.class);
     anonymous = AuthenticationInfo.ANONYMOUS;
   }
