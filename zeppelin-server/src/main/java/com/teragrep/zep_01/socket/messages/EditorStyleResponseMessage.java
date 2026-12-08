@@ -21,11 +21,20 @@ public final class EditorStyleResponseMessage implements Jsonable {
 
     @Override
     public JsonObject asJson() {
-        final JsonObject configAsJson = Json.createObjectBuilder(config).build();
+        if(!(config.get("fontSize") instanceof Integer)){
+            throw new RuntimeException("Malformed data within Config, expected fontSize to be integer!");
+        };
+        if(!(config.get("lineNumberVisibility") instanceof Boolean)){
+            throw new RuntimeException("Malformed data within Config, expected lineNumberVisibility to be boolean!");
+        };
+        final JsonObject configAsJson = Json.createObjectBuilder()
+                .add("lineNumberVisibility", (boolean) config.get("lineNumberVisibility"))
+                .add("fontSize", (int) config.get("fontSize"))
+                .build();
         final JsonObject messageData = Json.createObjectBuilder()
                 .add("noteId",noteId)
                 .add("paragraphId",paragraphId)
-                .add("config", configAsJson)
+                .add("data", configAsJson)
                 .build();
         return messageData;
     }

@@ -44,35 +44,6 @@ public final class EditorStyleRequestMessage implements Jsonable {
         }
     }
 
-    public String editorMode() throws JsonException {
-        if(!json.containsKey("data") || !json.get("data").getValueType().equals(JsonValue.ValueType.OBJECT)) {
-            throw new JsonException("Json does not contain a data object!");
-        }
-        else {
-            final JsonObject data = json.getJsonObject("data");
-            if (!data.containsKey("editorMode") || !data.get("editorMode").getValueType().equals(JsonValue.ValueType.STRING)) {
-                throw new JsonException("Json does not contain a editorMode field!");
-            } else {
-                return data.getString("editorMode");
-            }
-        }
-    }
-
-
-    public int colWidth() throws JsonException {
-        if(!json.containsKey("data") || !json.get("data").getValueType().equals(JsonValue.ValueType.OBJECT)) {
-            throw new JsonException("Json does not contain a data object!");
-        }
-        else {
-            final JsonObject data = json.getJsonObject("data");
-            if (!data.containsKey("colWidth") || !data.get("colWidth").getValueType().equals(JsonValue.ValueType.NUMBER)) {
-                throw new JsonException("Json does not contain a colWidth field!");
-            } else {
-                return data.getInt("colWidth");
-            }
-        }
-    }
-
     public boolean lineNumberVisibility() throws JsonException {
         if(!json.containsKey("data") || !json.get("data").getValueType().equals(JsonValue.ValueType.OBJECT)) {
             throw new JsonException("Json does not contain a data object!");
@@ -83,20 +54,6 @@ public final class EditorStyleRequestMessage implements Jsonable {
                 throw new JsonException("Json does not contain lineNumberVisibility!");
             } else {
                 return data.getBoolean("lineNumberVisibility");
-            }
-        }
-    }
-
-    public boolean enabled() throws JsonException {
-        if(!json.containsKey("data") || !json.get("data").getValueType().equals(JsonValue.ValueType.OBJECT)) {
-            throw new JsonException("Json does not contain a data object!");
-        }
-        else {
-            final JsonObject data = json.getJsonObject("data");
-            if (!data.containsKey("enabled") || !(data.get("enabled").getValueType().equals(JsonValue.ValueType.FALSE) || data.get("enabled").getValueType().equals(JsonValue.ValueType.TRUE))) {
-                throw new JsonException("Json does not contain a enabled field!");
-            } else {
-                return data.getBoolean("enabled");
             }
         }
     }
@@ -113,27 +70,6 @@ public final class EditorStyleRequestMessage implements Jsonable {
         try{
             int fontSize = fontSize();
             configMap.put("fontSize",fontSize);
-        } catch (JsonException jsonException){
-            // key omitted
-        }
-
-        try{
-            int colWidth = colWidth();
-            configMap.put("colWidth",colWidth);
-        } catch (JsonException jsonException){
-            // key omitted
-        }
-
-        try{
-            String editorMode = editorMode();
-            configMap.put("editorMode",editorMode);
-        } catch (JsonException jsonException){
-            // key omitted
-        }
-
-        try{
-            boolean enabled = enabled();
-            configMap.put("enabled",enabled);
         } catch (JsonException jsonException){
             // key omitted
         }

@@ -17,7 +17,6 @@ final class EditorStyleResponseMessageTest {
         final String paragraphId = "testParagraph";
 
         Map<String, Object> configMap = new HashMap<>();
-        configMap.put("enabled",true);
         configMap.put("lineNumberVisibility",true);
         configMap.put("fontSize",8);
 
@@ -25,7 +24,7 @@ final class EditorStyleResponseMessageTest {
         final JsonObject expectedJson = Json.createObjectBuilder()
                 .add("noteId",noteId)
                 .add("paragraphId",paragraphId)
-                .add("config",configAsJson)
+                .add("data",configAsJson)
                 .build();
 
         final EditorStyleResponseMessage testMessage = new EditorStyleResponseMessage(noteId,paragraphId,configMap);

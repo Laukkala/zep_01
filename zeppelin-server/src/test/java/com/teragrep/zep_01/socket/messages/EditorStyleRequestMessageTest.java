@@ -15,27 +15,20 @@ final class EditorStyleRequestMessageTest {
         final String paragraphId = "paragraphId";
         final int fontSize = 8;
         final boolean lineNumberVisibility = true;
-        final String editorMode = "report";
         final boolean enabled = false;
         final JsonObject messageJson = Json.createObjectBuilder()
                 .add("data", Json.createObjectBuilder()
                         .add("paragraphId",paragraphId)
                         .add("enabled",enabled)
                         .add("lineNumberVisibility",lineNumberVisibility)
-                        .add("fontSize",fontSize)
-                        .add("editorMode",editorMode))
+                        .add("fontSize",fontSize))
                 .build();
         final EditorStyleRequestMessage message = new EditorStyleRequestMessage(messageJson);
         Assertions.assertEquals(paragraphId,message.paragraphId());
-        Assertions.assertEquals(4,message.asMap().size());
         Assertions.assertEquals(fontSize,message.fontSize());
         Assertions.assertEquals(fontSize,message.asMap().get("fontSize"));
         Assertions.assertEquals(lineNumberVisibility,message.lineNumberVisibility());
         Assertions.assertEquals(lineNumberVisibility,message.asMap().get("lineNumbers"));
-        Assertions.assertEquals(enabled,message.enabled());
-        Assertions.assertEquals(enabled,message.asMap().get("enabled"));
-        Assertions.assertEquals(editorMode,message.editorMode());
-        Assertions.assertEquals(editorMode,message.asMap().get("editorMode"));
     }
 
     @Test
@@ -89,11 +82,11 @@ final class EditorStyleRequestMessageTest {
         final String paragraphId = "paragraphId";
         final String fontSize = "8";
         final int lineNumberVisibility = 1;
-        final String enabled = "true";
+        final String unexpectedKey = "true";
         final JsonObject messageJson = Json.createObjectBuilder()
                 .add("data", Json.createObjectBuilder()
                         .add("paragraphId",paragraphId)
-                        .add("enabled",enabled)
+                        .add("unexpectedKey",unexpectedKey)
                         .add("lineNumberVisibility",lineNumberVisibility)
                         .add("fontSize",fontSize))
                 .build();
@@ -104,7 +97,6 @@ final class EditorStyleRequestMessageTest {
         // accessing misconfigured fields should throw an Exception
         Assertions.assertThrows(JsonException.class, message::fontSize);
         Assertions.assertThrows(JsonException.class, message::lineNumberVisibility);
-        Assertions.assertThrows(JsonException.class, message::enabled);
     }
 
     @Test
