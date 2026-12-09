@@ -184,7 +184,7 @@
                 </source>
               </sources>
             </mapping>
-            <!-- sysusers & tmpfiles configs -->
+            <!-- sysusers config -->
             <mapping>
               <directory>/usr/lib/sysusers.d</directory>
               <directoryIncluded>false</directoryIncluded>
@@ -194,14 +194,12 @@
                 </source>
               </sources>
             </mapping>
+            <!-- create log folder -->
             <mapping>
-              <directory>/usr/lib/tmpfiles.d/</directory>
-              <directoryIncluded>false</directoryIncluded>
-              <sources>
-                <source>
-                  <location>${maven.multiModuleProjectDirectory}/rpm/log-directory.conf</location>
-                </source>
-              </sources>
+              <directory>/opt/teragrep/${project.artifactId}/logs</directory>
+              <dirmode>1777</dirmode>
+              <groupname>srv-zpln</groupname>
+              <username>srv-zpln</username>
             </mapping>
             <!-- Licenses -->
             <mapping>
