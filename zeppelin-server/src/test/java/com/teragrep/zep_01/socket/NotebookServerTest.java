@@ -1300,6 +1300,8 @@ public class NotebookServerTest extends AbstractTestRestApi {
     notebookServer.onMessage(alice, new Message(OP.NOTE_RENAME).put("id",noteId).put("name","renamedNote").toJson());
     Assertions.assertEquals(1,alice.sentMessages().size());
     Assertions.assertEquals(1,bob.sentMessages().size());
+    Assertions.assertEquals(OP.NOTEBOOK_INDEX_LIST_UPDATE,alice.sentMessages().get(0).op);
+    Assertions.assertEquals(OP.NOTEBOOK_INDEX_LIST_UPDATE,bob.sentMessages().get(0).op);
 
   }
 
