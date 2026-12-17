@@ -1282,6 +1282,7 @@ public class NotebookServerTest extends AbstractTestRestApi {
     String noteId = note.getId();
     final Set<Message.OP> filteredOps = new HashSet<>();
     filteredOps.add(OP.NOTEBOOK_INDEX_LIST_UPDATE);
+    filteredOps.add(OP.NOTES_INFO);
     final FilteringFakeNotebookSocket alice = new FilteringFakeNotebookSocket(filteredOps);
     final FilteringFakeNotebookSocket bob = new FilteringFakeNotebookSocket(filteredOps);
     notebookServer.onOpen(alice);
